@@ -71,4 +71,12 @@ interface CardexDao {
         FROM cardex
     """)
     fun getPromedio(): Flow<Double>
+
+    @Query("SELECT COUNT(*) FROM cardex")
+    suspend fun countRegistros(): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(registros: List<CardexEntity>)
+
 }
+

@@ -4,6 +4,10 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 @Database(
     entities = [MateriaEntity::class, CardexEntity::class],
@@ -34,4 +38,27 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
     }
+    private class SeedCallback(
+        private val context: Context
+    ) : RoomDatabase.Callback() {
+        override fun onCreate(db: SupportSQLiteDatabase) {
+            super.onCreate(db)
+            CoroutineScope(Dispatchers.IO).launch {
+                val database = getDatabase(context)
+                val repository = CardexRepository(
+                    materiaDao = database.materiaDao(),
+                    cardexDao = database.cardexDao()
+                )
+                repository.seedMateriasSiNecesario()
+                repository.seedCardexEjemplo()
+                android.util.Log.d("SEED", "Seed completado ✅")
+            }
+        }
+
+
+
+    }
+
+
+
 }

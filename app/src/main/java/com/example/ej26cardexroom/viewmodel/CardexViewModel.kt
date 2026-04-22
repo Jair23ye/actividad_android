@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
 
 enum class ModoFiltro {
     TODOS,
@@ -25,6 +26,8 @@ enum class ModoFiltro {
 
 class CardexViewModel(
     private val repository: CardexRepository
+
+
 ) : ViewModel() {
 
     var materiaSeleccionada by mutableStateOf<MateriaEntity?>(null)
@@ -36,9 +39,6 @@ class CardexViewModel(
     var calificacion by mutableStateOf("")
     var editandoId by mutableStateOf<Int?>(null)
         private set
-
-    private val modoFiltro = MutableStateFlow(ModoFiltro.TODOS)
-    private val semestreFiltro = MutableStateFlow<Int?>(null)
 
     val materias: StateFlow<List<MateriaEntity>> = repository.materias.stateIn(
         viewModelScope,
@@ -52,12 +52,18 @@ class CardexViewModel(
         emptyList()
     )
 
+    private val _modoFiltro = MutableStateFlow(ModoFiltro.TODOS)
+    val modoFiltroState: StateFlow<ModoFiltro> = _modoFiltro
+    private val semestreFiltro = MutableStateFlow<Int?>(null)
+
     val registros: StateFlow<List<CardexDetalle>> =
-        semestreFiltro.flatMapLatest { semestre ->
-            if (modoFiltro.value == ModoFiltro.POR_SEMESTRE && semestre != null) {
-                repository.getRegistrosBySemestre(semestre)
-            } else {
-                repository.getRegistros()
+        _modoFiltro.flatMapLatest { modo ->
+            semestreFiltro.flatMapLatest { semestre ->
+                if (modo == ModoFiltro.POR_SEMESTRE && semestre != null) {
+                    repository.getRegistrosBySemestre(semestre)
+                } else {
+                    repository.getRegistros()
+                }
             }
         }.stateIn(
             viewModelScope,
@@ -80,6 +86,7 @@ class CardexViewModel(
     init {
         viewModelScope.launch {
             repository.seedMateriasSiNecesario()
+            repository.seedCardexEjemplo()
         }
     }
 
@@ -88,10 +95,10 @@ class CardexViewModel(
     }
 
     fun setModoFiltro(modo: ModoFiltro) {
-        modoFiltro.value = modo
+        _modoFiltro.value = modo
     }
 
-    fun getModoFiltro(): ModoFiltro = modoFiltro.value
+    fun getModoFiltro(): ModoFiltro = _modoFiltro.value
 
     fun setSemestreFiltro(valor: String) {
         semestreFiltro.value = valor.toIntOrNull()
@@ -170,4 +177,19 @@ class CardexViewModel(
             return CardexViewModel(repository) as T
         }
     }
+
+    val creditosFiltrados: StateFlow<Int> =
+        combine(_modoFiltro, semestreFiltro) { modo, semestre -> Pair(modo, semestre) }
+            .flatMapLatest { (modo, semestre) ->
+                when (modo) {
+                    ModoFiltro.POR_SEMESTRE -> if (semestre != null)
+                        repository.getCreditosBySemestre(semestre)
+                    else
+                        repository.creditosAprobados
+                    ModoFiltro.FALTANTES -> repository.creditosFaltantes
+                    ModoFiltro.TODOS -> repository.creditosAprobados
+                }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+
 }

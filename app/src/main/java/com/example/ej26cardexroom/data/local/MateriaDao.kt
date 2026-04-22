@@ -19,9 +19,17 @@ interface MateriaDao {
     fun getAllMaterias(): Flow<List<MateriaEntity>>
 
     @Query("""
-        SELECT * FROM materias
-        WHERE clave NOT IN (SELECT materiaClave FROM cardex)
-        ORDER BY semestrePlan, clave
-    """)
+    SELECT * FROM materias
+    WHERE clave NOT IN (SELECT materiaClave FROM cardex)
+    AND semestrePlan = 9
+    ORDER BY semestrePlan, clave
+""")
     fun getMateriasFaltantes(): Flow<List<MateriaEntity>>
+
+    @Query("SELECT COALESCE(SUM(m.creditos), 0) FROM cardex c INNER JOIN materias m ON m.clave = c.materiaClave WHERE c.semestreCursado = :semestre")
+    fun getCreditosBySemestre(semestre: Int): Flow<Int>
+
+    @Query("SELECT COALESCE(SUM(creditos), 0) FROM materias WHERE clave NOT IN (SELECT materiaClave FROM cardex) AND semestrePlan = 9")
+    fun getCreditosFaltantes(): Flow<Int>
+
 }

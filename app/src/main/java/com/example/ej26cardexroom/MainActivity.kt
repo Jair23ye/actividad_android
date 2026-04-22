@@ -49,6 +49,9 @@ import com.example.ej26cardexroom.viewmodel.CardexViewModel
 import com.example.ej26cardexroom.viewmodel.ModoFiltro
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.MenuAnchorType
 
 class MainActivity : ComponentActivity() {
 
@@ -86,6 +89,8 @@ fun CardexScreen(
     val faltantes by viewModel.materiasFaltantes.collectAsStateWithLifecycle()
     val creditos by viewModel.creditosAprobados.collectAsStateWithLifecycle()
     val promedio by viewModel.promedio.collectAsStateWithLifecycle()
+    val creditosFiltrados by viewModel.creditosFiltrados.collectAsStateWithLifecycle()
+    val modoActual by viewModel.modoFiltroState.collectAsStateWithLifecycle()
 
     val scope = rememberCoroutineScope()
     var semestreFiltroTexto by remember { mutableStateOf("") }
@@ -132,7 +137,9 @@ fun CardexScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            ResumenCard(creditos = creditos, promedio = promedio)
+            ResumenCard(creditos = creditos, promedio = promedio,
+                creditosFiltrados = creditosFiltrados,
+                modoFiltro = modoActual )
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -147,8 +154,8 @@ fun CardexScreen(
             )
 
             Spacer(modifier = Modifier.height(12.dp))
-
-            when (viewModel.getModoFiltro()) {
+            val modoActual by viewModel.modoFiltroState.collectAsStateWithLifecycle()
+            when (modoActual) {
                 ModoFiltro.FALTANTES -> {
                     Text(
                         text = "Materias faltantes",
@@ -174,7 +181,7 @@ fun CardexScreen(
         }
     }
 }
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FormularioCardex(
     materias: List<MateriaEntity>,
@@ -204,7 +211,7 @@ fun FormularioCardex(
             )
 
             Spacer(modifier = Modifier.height(8.dp))
-
+            /*
             OutlinedTextField(
                 value = materiaSeleccionada?.let { "${it.clave} - ${it.nombre}" } ?: "",
                 onValueChange = {},
@@ -212,21 +219,37 @@ fun FormularioCardex(
                 label = { Text("Materia") },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { expanded = true }
-            )
+                    .clickable { expanded = true }  // El problema
+            )*/
 
-            DropdownMenu(
+            ExposedDropdownMenuBox(
                 expanded = expanded,
-                onDismissRequest = { expanded = false }
+                onExpandedChange = { expanded = it }  // maneja el toggle automáticamente
             ) {
-                materias.forEach { materia ->
-                    DropdownMenuItem(
-                        text = { Text("${materia.clave} - ${materia.nombre}") },
-                        onClick = {
-                            onMateriaSeleccionada(materia)
-                            expanded = false
-                        }
-                    )
+                OutlinedTextField(
+                    value = materiaSeleccionada?.let { "${it.clave} - ${it.nombre}" } ?: "",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Materia") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                    modifier = Modifier
+                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)  // ancla el dropdown al campo
+                        .fillMaxWidth()
+                )
+
+                ExposedDropdownMenu(  // en lugar de DropdownMenu
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    materias.forEach { materia ->
+                        DropdownMenuItem(
+                            text = { Text("${materia.clave} - ${materia.nombre}") },
+                            onClick = {
+                                onMateriaSeleccionada(materia)
+                                expanded = false
+                            }
+                        )
+                    }
                 }
             }
 
@@ -291,7 +314,9 @@ fun FormularioCardex(
 @Composable
 fun ResumenCard(
     creditos: Int,
-    promedio: Double
+    promedio: Double,
+    creditosFiltrados: Int,
+    modoFiltro: ModoFiltro
 ) {
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -299,6 +324,18 @@ fun ResumenCard(
             Spacer(modifier = Modifier.height(8.dp))
             Text("Créditos aprobados: $creditos")
             Text("Promedio: ${"%.2f".format(promedio)}")
+            if (modoFiltro != ModoFiltro.TODOS) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = when (modoFiltro) {
+                        ModoFiltro.POR_SEMESTRE -> "Créditos del semestre: $creditosFiltrados"
+                        ModoFiltro.FALTANTES -> "Créditos por cursar: $creditosFiltrados"
+                        else -> ""
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
         }
     }
 }
@@ -400,11 +437,3 @@ fun ListaFaltantes(faltantes: List<MateriaEntity>) {
         }
     }
 }
-
-
-
-
-
-
-
-
